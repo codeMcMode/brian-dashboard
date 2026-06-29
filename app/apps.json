@@ -1,4 +1,5 @@
 {
+  "_configNote": "Template only. On Brian's PC, edit ~/.config/brian-dashboard/local.json (not this file).",
   "title": "Welcome back Brian",
   "admin": {
     "pinEnv": "BRIAN_DASHBOARD_ADMIN_PIN",

@@ -13,7 +13,7 @@ A simple, elderly-friendly full-screen dashboard for Linux Mint XFCE. Turns an o
 
 ## Features
 
-- **Config-driven** — all buttons, URLs, and sections in `app/apps.json`
+- **Config-driven** — buttons and URLs in `~/.config/brian-dashboard/local.json`
 - **Kiosk mode** — Chrome launches full-screen at `http://127.0.0.1:8888/`
 - **Website buttons** — open in a separate normal Chrome window above the dashboard (`web-profile`)
 - **Watchdog** — relaunches dashboard if closed
@@ -31,7 +31,7 @@ brian-dashboard/
 │   ├── index.html      # Dashboard page
 │   ├── styles.css      # Elderly-friendly styling
 │   ├── app.js          # Dashboard logic
-│   ├── apps.json       # Button config (edit this!)
+│   ├── apps.json       # Default template (do not edit on Brian's PC)
 │   └── assets/
 │       └── icons/      # Button & weather icons (offline)
 ├── assets/             # Legacy path (use app/assets/icons instead)
@@ -64,13 +64,14 @@ cd ~/brian-dashboard
 bash scripts/install.sh
 ```
 
-### 3. Configure apps.json
+### 3. Configure local settings
 
-Edit `~/brian-dashboard/app/apps.json`:
+```bash
+# Created automatically on first run if missing:
+nano ~/.config/brian-dashboard/local.json
+```
 
-- Set **bank**, **GP surgery**, **supermarket**, and **travel** URLs
-- Set **weather location** (and API key — see below)
-- Adjust any labels or URLs as needed
+Set bank, GP, supermarket URLs and weather location.
 
 ### 4. Set admin PIN
 
@@ -101,75 +102,126 @@ Log out and log back in as Brian to verify everything starts automatically.
 
 Follow **[setup-kiosk-notes.md](setup-kiosk-notes.md)** for full lockdown, Chrome Remote Desktop, and RustDesk setup.
 
-## Editing apps.json
+## Editing Brian's buttons and URLs
 
-All dashboard buttons are defined in `app/apps.json`. No code changes needed.
+**On Brian's PC, edit:**
+
+```
+~/.config/brian-dashboard/local.json
+```
+
+This file is **not in git** — updates from GitHub will never overwrite it.
+
+The file `app/apps.json` in the repo is only a **default template**. On first install, `init-local-config.sh` copies it to `local.json` if needed.
+
+Also in `~/.config/brian-dashboard/`:
+
+| File | Purpose |
+|------|---------|
+| `local.json` | Buttons, URLs, weather location, help phone |
+| `admin.pin` | Admin menu PIN |
+
+### Weather (in `local.json`)
+
+Uses [Open-Meteo](https://open-meteo.com/) — no API key. Set `latitude`, `longitude`, and `locationName` in the `weather` section.
 
 ### Button types
 
 | Type | Description |
 |------|-------------|
-| `url` | Opens URL in Chrome (new tab) |
-| `gallery` | Opens built-in photo/video gallery |
-| `local-folder` | Opens folder in file manager (fallback) |
+| `url` | Opens website in separate Chrome window above dashboard |
+| `gallery` | Built-in photo/video gallery |
 | `system-action` | Shut down, restart, log out |
-| `admin-action` | Admin panel actions |
-| `help` | Help / remote support screen |
-
-### Example button
-
-```json
-{
-  "id": "bank",
-  "label": "Bank",
-  "type": "url",
-  "url": "https://www.yourbank.co.uk/login",
-  "icon": "bank.svg",
-  "confirmMessage": "You are opening your bank website. Never share passwords or codes over the phone."
-}
-```
-
-Leave `url` as `""` for placeholders — the dashboard shows a friendly "not set up yet" message.
-
-### Weather
-
-Uses [Open-Meteo](https://open-meteo.com/) — no API key required. Set latitude and longitude in `apps.json`:
-
-```json
-"weather": {
-  "enabled": true,
-  "provider": "open-meteo",
-  "locationName": "Braintree",
-  "latitude": 51.8787,
-  "longitude": 0.5529,
-  "units": "metric",
-  "refreshMinutes": 30
-}
-```
-
-Find coordinates at [latlong.net](https://www.latlong.net/) or similar. The widget caches the last successful result in the browser so Brian still sees recent weather if the internet drops briefly.
-
-If latitude/longitude are not set, the dashboard shows *"Set weather location in apps.json"* — it never breaks the page.
 
 ### How website buttons work
 
 Brian's dashboard stays full-screen in a **kiosk Chrome window** (`dashboard-profile`). When he clicks Email, Netflix, etc.:
 
-1. The dashboard calls `POST http://127.0.0.1:8765/open-url` with the URL from `apps.json`
-2. The action server validates the URL (http/https only, must be listed in `apps.json`)
+1. The dashboard calls `POST http://127.0.0.1:8765/open-url` with the URL from local config
+2. The action server validates the URL (http/https only, must be listed in `local.json`)
 3. `scripts/open-url.sh` launches a **normal maximized Chrome window** (`web-profile`) on top
 4. Brian closes that window with **X** — the dashboard is still underneath
 
-The web profile has homepage and bookmark **🏠 Brian Home** → `http://127.0.0.1:8888/` (set up by `scripts/setup-web-profile.sh`).
+## Remote updates from GitHub
 
-Install `wmctrl` so new website windows are raised above the dashboard (offered during `install.sh`).
+After one-time setup, you push changes from Cursor to GitHub and Brian's PC updates automatically — no manual `git pull`.
+
+### How it works
+
+1. You push to `main` on GitHub from Cursor
+2. Brian's PC checks for updates:
+   - **On login** (XFCE autostart, ~5s after login)
+   - **Every hour** (systemd user timer, if installed)
+   - **Manually** — Admin → **Check for Updates Now**
+3. `update-dashboard.sh` runs:
+   - `git fetch origin main`
+   - Backs up `app/` and `scripts/` to `~/.local/share/brian-dashboard/backups/`
+   - `git reset --hard origin/main` (discards local repo changes safely)
+   - Verifies `index.html`, `app.js`, `launch-dashboard.sh` exist
+   - Rolls back to backup if anything fails
+4. Machine config in `~/.config/brian-dashboard/` is **never touched**
+
+### One-time setup on Brian's PC
+
+```bash
+bash ~/brian-dashboard/scripts/setup-autostart.sh
+```
+
+This installs:
+
+- XFCE autostart for update + dashboard + watchdog
+- systemd user timer (`brian-dashboard-update.timer`) for hourly checks
+
+Enable systemd timer manually:
+
+```bash
+bash ~/brian-dashboard/scripts/setup-systemd-update.sh
+systemctl --user status brian-dashboard-update.timer
+```
+
+### Force an update from the dashboard
+
+1. `Ctrl + Alt + M` → admin PIN
+2. Click **Check for Updates Now**
+3. Result shown on screen; dashboard reloads if a new version was applied
+
+### Logs and backups
+
+| Path | Purpose |
+|------|---------|
+| `~/.local/share/brian-dashboard/logs/update.log` | All update activity |
+| `~/.local/share/brian-dashboard/backups/backup-YYYYMMDD-HHMMSS/` | Rollback copies |
+
+### Manual rollback
+
+If an update causes problems:
+
+```bash
+# List backups
+ls ~/.local/share/brian-dashboard/backups/
+
+# Restore (example)
+BACKUP=~/.local/share/brian-dashboard/backups/backup-20260629-120000
+cp -a "$BACKUP/app" ~/brian-dashboard/app
+cp -a "$BACKUP/scripts" ~/brian-dashboard/scripts
+bash ~/brian-dashboard/scripts/launch-dashboard.sh
+```
+
+### Why local changes no longer block updates
+
+Previously, edited script files in the git repo caused `git pull` merge errors. Now:
+
+- **Code** lives in the repo and is reset to `origin/main` on update
+- **Brian's settings** live in `~/.config/brian-dashboard/local.json` (outside git)
+
+Do not edit `~/brian-dashboard/app/apps.json` on Brian's PC for custom URLs — use `local.json` instead.
 
 ## Adding icons
 
 Icons live in `app/assets/icons/` and are bundled offline (no external loading at runtime).
 
 1. Add an SVG file to `app/assets/icons/`
-2. Reference it in apps.json: `"icon": "my-icon.svg"`
+2. Reference it in `local.json`: `"icon": "my-icon.svg"`
 
 Brand icons can be refreshed from [Simple Icons](https://simpleicons.org/) with:
 
@@ -178,22 +230,6 @@ bash scripts/fetch-icons.sh
 ```
 
 If an icon fails to load, a clean generic fallback icon is shown.
-
-## Updating from GitHub
-
-Updates run **on boot only** (not while Brian is using the PC):
-
-```bash
-# Manual update
-bash ~/brian-dashboard/scripts/update-dashboard.sh
-```
-
-Or from admin mode → "Update from GitHub".
-
-The update script:
-- Backs up the current `app/` folder
-- Runs `git pull`
-- Restores the backup if pull fails
 
 ## Admin mode
 
@@ -206,9 +242,9 @@ Enter the admin PIN to access:
 
 - Exit dashboard
 - Open normal desktop
-- Update from GitHub
+- **Check for Updates Now**
 - Reload dashboard
-- Open config folder
+- Open local config folder (`~/.config/brian-dashboard/`)
 - Remote support info
 - Stop watchdog (for maintenance)
 
@@ -269,7 +305,7 @@ bash ~/brian-dashboard/scripts/launch-dashboard.sh
 - Verify the HTTP server is running: `curl http://127.0.0.1:8888/`
 - Check server log: `/tmp/brian-dashboard-server.log`
 - Restart manually: `bash ~/brian-dashboard/scripts/launch-dashboard.sh`
-- Check `apps.json` is valid JSON (use a JSON validator)
+- Check `~/.config/brian-dashboard/local.json` is valid JSON
 
 ### Gallery shows "Could not load"
 

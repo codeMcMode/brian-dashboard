@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brian Dashboard — XFCE autostart setup
+# Brian Dashboard — XFCE autostart + systemd update timer setup
 set -euo pipefail
 
 INSTALL_DIR="${HOME}/brian-dashboard"
@@ -15,15 +15,31 @@ echo "Brian Dashboard — Autostart Setup"
 echo "================================="
 echo ""
 
-# --- Update on boot (before dashboard) ---
-read -rp "Enable auto-update from GitHub on boot? [Y/n] " update_ans
+# --- Systemd user timer (preferred for hourly updates) ---
+echo "Step 1: Systemd user update timer"
+read -rp "Install systemd timer (boot + hourly GitHub check)? [Y/n] " systemd_ans
+systemd_ans="${systemd_ans:-Y}"
+if [[ "${systemd_ans,,}" != "n" ]]; then
+    if command -v systemctl &>/dev/null; then
+        bash "${INSTALL_DIR}/scripts/setup-systemd-update.sh" || echo "Systemd setup failed — using XFCE autostart fallback."
+    else
+        echo "systemctl not found — skipping systemd timer."
+    fi
+else
+    echo "Skipped systemd timer."
+fi
+
+echo ""
+
+# --- XFCE autostart: update on login (fallback / extra check before dashboard) ---
+read -rp "Enable update check on login via XFCE autostart? [Y/n] " update_ans
 update_ans="${update_ans:-Y}"
 if [[ "${update_ans,,}" != "n" ]]; then
     cat > "${AUTOSTART_DIR}/brian-dashboard-update.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Brian Dashboard Update
-Comment=Pull latest dashboard from GitHub on boot
+Comment=Check GitHub for dashboard updates on login
 Exec=bash ${INSTALL_DIR}/scripts/update-dashboard.sh
 Terminal=false
 X-GNOME-Autostart-enabled=true
@@ -32,10 +48,10 @@ EOF
     echo "Created: brian-dashboard-update.desktop (runs 5s after login)"
 else
     rm -f "${AUTOSTART_DIR}/brian-dashboard-update.desktop"
-    echo "Auto-update on boot disabled."
+    echo "XFCE login update check disabled."
 fi
 
-# --- Dashboard launch (HTTP server + Chrome kiosk) ---
+# --- Dashboard launch ---
 cat > "${AUTOSTART_DIR}/brian-dashboard.desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -44,55 +60,48 @@ Comment=Serve dashboard on http://127.0.0.1:8888 and launch Chrome kiosk
 Exec=bash ${INSTALL_DIR}/scripts/launch-dashboard.sh
 Terminal=false
 X-GNOME-Autostart-enabled=true
-X-GNOME-Autostart-Delay=10
+X-GNOME-Autostart-Delay=12
 EOF
-echo "Created: brian-dashboard.desktop (runs 10s after login)"
-echo "  Serves ~/brian-dashboard/app via python3 -m http.server (port 8888)"
-echo "  Override port: export BRIAN_DASHBOARD_PORT=8888 in ~/.profile"
+echo ""
+echo "Created: brian-dashboard.desktop (runs 12s after login)"
 
 # --- Watchdog ---
-read -rp "Enable watchdog (relaunch if closed)? [Y/n] " wd_ans
+read -rp "Enable watchdog (relaunch if dashboard stops)? [Y/n] " wd_ans
 wd_ans="${wd_ans:-Y}"
 if [[ "${wd_ans,,}" != "n" ]]; then
     cat > "${AUTOSTART_DIR}/brian-dashboard-watchdog.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Brian Dashboard Watchdog
-Comment=Relaunch HTTP server and Chrome if either stops
+Comment=Relaunch dashboard server and kiosk Chrome if stopped
 Exec=bash ${INSTALL_DIR}/scripts/watchdog.sh
 Terminal=false
 X-GNOME-Autostart-enabled=true
-X-GNOME-Autostart-Delay=15
+X-GNOME-Autostart-Delay=18
 EOF
-    echo "Created: brian-dashboard-watchdog.desktop (runs 15s after login)"
+    echo "Created: brian-dashboard-watchdog.desktop (runs 18s after login)"
 else
     rm -f "${AUTOSTART_DIR}/brian-dashboard-watchdog.desktop"
     echo "Watchdog autostart disabled."
 fi
 
+# --- Local config ---
+bash "${INSTALL_DIR}/scripts/init-local-config.sh" || true
+
 echo ""
 echo "================================="
-echo "Autostart entries created in:"
-echo "  ${AUTOSTART_DIR}"
+echo "Installed startup components:"
 echo ""
-echo "Manual XFCE settings (recommended for lockdown):"
+echo "  Update:    systemd timer (hourly) + XFCE autostart (on login)"
+echo "  Dashboard: XFCE autostart → launch-dashboard.sh"
+echo "  Watchdog:  optional relaunch if kiosk stops"
 echo ""
-echo "  1. Settings → Session and Startup → Application Autostart"
-echo "     Verify the three Brian Dashboard entries are enabled."
+echo "Local config (not in git):"
+echo "  ~/.config/brian-dashboard/local.json"
+echo "  ~/.config/brian-dashboard/admin.pin"
 echo ""
-echo "  2. Settings → Workspaces → uncheck 'Show workspace selector'"
+echo "Update log:"
+echo "  ~/.local/share/brian-dashboard/logs/update.log"
 echo ""
-echo "  3. Right-click panel → Panel Preferences → set panel to autohide"
-echo "     or remove the panel entirely for a cleaner kiosk look."
-echo ""
-echo "  4. Settings → Window Manager Tweaks → Workspaces"
-echo "     Disable workspace switching shortcuts."
-echo ""
-echo "  5. To hide the desktop icons:"
-echo "     Right-click desktop → Desktop Settings → Icons → None"
-echo ""
-echo "  6. Log out and log back in as Brian to test."
-echo ""
-echo "To disable kiosk mode temporarily, remove or disable"
-echo "brian-dashboard.desktop from autostart."
+echo "Log out and back in as Brian to test."
 echo ""

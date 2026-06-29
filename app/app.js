@@ -51,14 +51,26 @@
   const $$ = (sel) => document.querySelectorAll(sel);
 
   // --- Init ---
-  async function init() {
+  async function loadConfig() {
+    try {
+      const resp = await fetch(ACTION_API + '/config', { signal: AbortSignal.timeout(5000) });
+      if (resp.ok) {
+        return await resp.json();
+      }
+    } catch (e) {
+      console.warn('Action server config unavailable, using defaults.', e);
+    }
     try {
       const resp = await fetch('apps.json');
-      config = await resp.json();
+      return await resp.json();
     } catch (e) {
       console.error('Failed to load apps.json', e);
-      config = { title: 'Welcome back Brian', sections: [], systemActions: [] };
+      return { title: 'Welcome back Brian', sections: [], systemActions: [] };
     }
+  }
+
+  async function init() {
+    config = await loadConfig();
 
     applyConfig();
     startClock();
@@ -168,7 +180,7 @@
     }
 
     if (w.latitude == null || w.longitude == null || w.latitude === '' || w.longitude === '') {
-      displayWeather({ error: 'Set weather location in apps.json' });
+      displayWeather({ error: 'Set weather location in local config' });
       return;
     }
 
@@ -254,7 +266,7 @@
     const unconfigured = item.type === 'url' && !item.url;
     if (unconfigured) {
       btn.classList.add('dash-btn-unconfigured');
-      btn.title = item.placeholderNote || 'Not set up yet — edit apps.json';
+      btn.title = item.placeholderNote || 'Not set up yet — edit local config';
     }
 
     const iconWrap = document.createElement('div');
@@ -638,13 +650,22 @@
         break;
 
       case 'run-update':
-        status.textContent = 'Running update…';
+        status.textContent = 'Checking for updates…';
         try {
           const resp = await fetch(ACTION_API + '/update', { method: 'POST' });
           const data = await resp.json();
-          status.textContent = data.message || 'Update complete.';
+          if (data.ok) {
+            status.textContent = data.message || 'Dashboard updated successfully.';
+            if (data.updated) {
+              status.textContent += ' Reloading…';
+              setTimeout(function () { location.reload(); }, 2000);
+            }
+          } else {
+            status.textContent = data.message ||
+              'Update failed. The previous version is still running.';
+          }
         } catch {
-          status.textContent = 'Update failed. Run update-dashboard.sh manually.';
+          status.textContent = 'Update failed. The previous version is still running.';
         }
         break;
 

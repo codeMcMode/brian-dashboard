@@ -73,9 +73,9 @@ echo ""
 echo "Step 3: Installing dashboard to ${INSTALL_DIR}..."
 
 if [[ -d "${INSTALL_DIR}/.git" ]]; then
-    echo "Existing installation found — pulling latest..."
+    echo "Existing installation found — syncing from GitHub..."
     cd "${INSTALL_DIR}"
-    git pull origin main || git pull origin master || true
+    bash "${INSTALL_DIR}/scripts/update-dashboard.sh" || true
 elif [[ "${REPO_ROOT}" == "${INSTALL_DIR}" ]] || [[ -f "${REPO_ROOT}/app/index.html" ]]; then
     if [[ "${REPO_ROOT}" != "${INSTALL_DIR}" ]]; then
         mkdir -p "$(dirname "${INSTALL_DIR}")"
@@ -104,6 +104,11 @@ chmod +x "${INSTALL_DIR}/scripts/"*.py 2>/dev/null || true
 echo ""
 echo "Step 5b: Setting up web browser profile..."
 bash "${INSTALL_DIR}/scripts/setup-web-profile.sh" || true
+
+# --- Local machine config (outside git) ---
+echo ""
+echo "Step 5c: Initialising local config..."
+bash "${INSTALL_DIR}/scripts/init-local-config.sh" || true
 
 # --- Polkit rule for power actions (optional) ---
 echo ""
@@ -153,13 +158,14 @@ echo "  Installation complete!"
 echo "============================================"
 echo ""
 echo "Next steps:"
-echo "  1. Edit apps.json:  ${INSTALL_DIR}/app/apps.json"
+echo "  1. Edit local config:  ~/.config/brian-dashboard/local.json"
 echo "     Set bank, GP, supermarket URLs and weather location."
+echo "     (app/apps.json in the repo is only a default template.)"
 echo ""
 echo "  2. Test the dashboard:"
 echo "     bash ${INSTALL_DIR}/scripts/launch-dashboard.sh"
 echo ""
-echo "  3. Set up autostart (as Brian's user):"
+echo "  3. Set up autostart + auto-update (as Brian's user):"
 echo "     bash ${INSTALL_DIR}/scripts/setup-autostart.sh"
 echo ""
 echo "  4. Read setup-kiosk-notes.md for full lockdown guide."

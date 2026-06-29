@@ -38,6 +38,9 @@ fi
 
 mkdir -p "${DASHBOARD_PROFILE}" "${LOG_DIR}" "${HOME}/.config/brian-dashboard"
 
+# Ensure machine config exists outside git
+bash "${INSTALL_DIR}/scripts/init-local-config.sh" >> "${LOG_DIR}/init-config.log" 2>&1 || true
+
 # Ensure web profile has homepage/bookmark (idempotent)
 if [[ -f "${INSTALL_DIR}/scripts/setup-web-profile.sh" ]]; then
     bash "${INSTALL_DIR}/scripts/setup-web-profile.sh" >> "${LOG_DIR}/web-profile-setup.log" 2>&1 || true

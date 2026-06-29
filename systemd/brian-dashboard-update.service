@@ -1,0 +1,12 @@
+[Unit]
+Description=Brian Dashboard — check GitHub for updates
+
+[Service]
+Type=oneshot
+Environment=HOME=%h
+ExecStart=/bin/bash -lc '%h/brian-dashboard/scripts/update-dashboard.sh'
+StandardOutput=append:%h/.local/share/brian-dashboard/logs/update.log
+StandardError=append:%h/.local/share/brian-dashboard/logs/update.log
+
+[Install]
+WantedBy=default.target

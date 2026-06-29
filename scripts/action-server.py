@@ -21,6 +21,7 @@ DASHBOARD_DIR = HOME / "brian-dashboard"
 WATCHDOG_SIGNAL = CONFIG_DIR / "watchdog.signal"
 LOG_FILE = CONFIG_DIR / "action-server.log"
 APPS_JSON = DASHBOARD_DIR / "app" / "apps.json"
+LOCAL_JSON = CONFIG_DIR / "local.json"
 OPEN_URL_SCRIPT = DASHBOARD_DIR / "scripts" / "open-url.sh"
 
 DEFAULT_PIN = "1234"  # Insecure default — change immediately
@@ -66,7 +67,7 @@ def get_pin():
     return DEFAULT_PIN
 
 
-def load_apps_config():
+def load_default_config():
     try:
         with open(APPS_JSON) as f:
             return json.load(f)
@@ -74,9 +75,25 @@ def load_apps_config():
         return {}
 
 
+def load_local_config():
+    try:
+        with open(LOCAL_JSON) as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def load_runtime_config():
+    """Machine config from ~/.config/brian-dashboard/local.json, else repo defaults."""
+    local = load_local_config()
+    if local is not None:
+        return local
+    return load_default_config()
+
+
 def get_allowed_urls():
-    """Collect http(s) URLs from apps.json url-type buttons."""
-    config = load_apps_config()
+    """Collect http(s) URLs from runtime config url-type buttons."""
+    config = load_runtime_config()
     urls = set()
     for section in config.get("sections", []):
         for item in section.get("items", []):
@@ -153,6 +170,11 @@ class ActionHandler(BaseHTTPRequestHandler):
         if parsed.path == "/health":
             self.send_json({"ok": True})
             return
+
+        if parsed.path == "/config":
+            self.send_json(load_runtime_config())
+            return
+
         self.send_error(404)
 
     def do_POST(self):
@@ -242,8 +264,7 @@ class ActionHandler(BaseHTTPRequestHandler):
             self.send_json({"ok": True})
 
         elif action == "open-config":
-            config_path = str(DASHBOARD_DIR / "app")
-            run_cmd(["xdg-open", config_path])
+            run_cmd(["xdg-open", str(CONFIG_DIR)])
             self.send_json({"ok": True})
 
         elif action == "watchdog-signal":
@@ -256,17 +277,54 @@ class ActionHandler(BaseHTTPRequestHandler):
 
     def handle_update(self):
         update_script = DASHBOARD_DIR / "scripts" / "update-dashboard.sh"
-        if update_script.is_file():
-            result = subprocess.run(
-                ["bash", str(update_script)],
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            msg = result.stdout.strip() or result.stderr.strip() or "Update finished."
-            self.send_json({"ok": result.returncode == 0, "message": msg})
+        if not update_script.is_file():
+            self.send_json({
+                "ok": False,
+                "message": "Update failed. The previous version is still running.",
+                "updated": False,
+            })
+            return
+
+        result = subprocess.run(
+            ["bash", str(update_script)],
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        output = (result.stdout or "") + (result.stderr or "")
+        last_line = ""
+        for line in output.strip().splitlines():
+            if line.startswith("UPDATE_OK:") or line.startswith("UPDATE_FAILED:"):
+                last_line = line
+
+        if last_line.startswith("UPDATE_OK:"):
+            msg = last_line.split(":", 1)[1]
+            updated = "updated successfully" in msg.lower()
+            self.send_json({
+                "ok": True,
+                "message": msg,
+                "updated": updated,
+            })
+        elif last_line.startswith("UPDATE_FAILED:"):
+            msg = last_line.split(":", 1)[1]
+            self.send_json({
+                "ok": False,
+                "message": msg if "previous version" in msg.lower()
+                else "Update failed. The previous version is still running.",
+                "updated": False,
+            })
+        elif result.returncode == 0:
+            self.send_json({
+                "ok": True,
+                "message": "Dashboard updated successfully.",
+                "updated": True,
+            })
         else:
-            self.send_json({"ok": False, "message": "Update script not found."})
+            self.send_json({
+                "ok": False,
+                "message": "Update failed. The previous version is still running.",
+                "updated": False,
+            })
 
 
 def main():

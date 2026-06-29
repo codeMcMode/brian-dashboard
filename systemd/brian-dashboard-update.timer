@@ -1,0 +1,11 @@
+[Unit]
+Description=Brian Dashboard — hourly GitHub update check
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1h
+Persistent=true
+Unit=brian-dashboard-update.service
+
+[Install]
+WantedBy=timers.target
