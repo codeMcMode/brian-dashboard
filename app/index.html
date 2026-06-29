@@ -13,41 +13,55 @@
     <main id="view-home" class="view view-active">
       <header class="header">
         <div class="header-top">
-          <h1 id="dashboard-title" class="title">Welcome back Brian</h1>
+          <div class="header-greeting">
+            <h1 id="dashboard-title" class="title">Welcome back Brian</h1>
+            <div id="datetime" class="datetime">
+              <span id="current-day" class="day"></span>
+              <span id="current-date" class="date"></span>
+              <span id="current-time" class="time"></span>
+            </div>
+          </div>
+          <div id="weather-card" class="weather-card" aria-live="polite">
+            <img id="weather-icon" class="weather-icon" src="assets/icons/weather/cloudy.svg" alt="" width="48" height="48" />
+            <div class="weather-details">
+              <span id="weather-location" class="weather-location"></span>
+              <span id="weather-temp" class="weather-temp">—</span>
+              <span id="weather-condition" class="weather-condition">Loading weather…</span>
+              <span id="weather-hilo" class="weather-hilo"></span>
+            </div>
+          </div>
           <button id="admin-cog" class="admin-cog" type="button" title="Settings" aria-label="Settings">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path fill="currentColor" d="M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97 0-.33-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1 0 .33.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.63c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.63c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.66Z"/>
             </svg>
           </button>
-        </div>
-        <div class="header-info">
-          <div id="datetime" class="datetime">
-            <span id="current-day" class="day"></span>
-            <span id="current-date" class="date"></span>
-            <span id="current-time" class="time"></span>
-          </div>
-          <div id="weather" class="weather" aria-live="polite">
-            <span class="weather-label">Weather:</span>
-            <span id="weather-text" class="weather-text">Loading…</span>
-          </div>
         </div>
       </header>
 
       <div id="sections-container" class="sections"></div>
 
       <section id="help-section" class="help-section">
-        <h2 class="section-title">Help</h2>
+        <h2 class="section-title section-title-help">Help</h2>
         <div class="help-card">
-          <p id="help-message" class="help-message"></p>
-          <p class="help-phone">
-            Phone <span id="help-name">Mike</span>:
-            <a id="help-phone-link" class="help-phone-number" href="tel:07836737007">07836 737007</a>
-          </p>
-          <button id="btn-remote-support" class="btn btn-help" type="button">Request Remote Support</button>
+          <div class="help-card-icon" aria-hidden="true">
+            <img src="assets/icons/help.svg" alt="" width="40" height="40" />
+          </div>
+          <div class="help-card-body">
+            <p id="help-message" class="help-message"></p>
+            <p class="help-phone">
+              Phone <span id="help-name">Mike</span>:
+              <span id="help-phone-link" class="help-phone-number">07836 737007</span>
+            </p>
+            <button id="btn-remote-support" class="btn btn-help" type="button">
+              <img src="assets/icons/remote-support.svg" alt="" width="24" height="24" class="btn-help-icon" />
+              Request Remote Support
+            </button>
+          </div>
         </div>
       </section>
 
       <section id="system-section" class="system-section">
+        <h2 class="section-title section-title-system">System</h2>
         <div id="system-actions" class="button-grid button-grid-system"></div>
       </section>
     </main>
@@ -71,7 +85,7 @@
       <video id="fullscreen-video" class="fullscreen-video" controls></video>
     </div>
 
-    <!-- Help / Remote support view -->
+    <!-- Help / Remote support view (admin) -->
     <main id="view-help" class="view" hidden>
       <header class="sub-header">
         <button id="help-back" class="btn btn-back" type="button">← Back to Home</button>
@@ -81,7 +95,7 @@
         <p id="help-detail-message" class="help-detail-text"></p>
         <p class="help-detail-phone">
           Call <strong id="help-detail-name">Mike</strong>:
-          <a id="help-detail-phone" href="tel:07836737007">07836 737007</a>
+          <span id="help-detail-phone">07836 737007</span>
         </p>
         <div class="help-instructions">
           <h3>What to do</h3>
@@ -128,8 +142,19 @@
       <h2 id="modal-title" class="modal-title"></h2>
       <p id="modal-message" class="modal-message"></p>
       <div class="modal-buttons">
-        <button id="modal-no" class="btn btn-modal btn-modal-no" type="button">No, go back</button>
-        <button id="modal-yes" class="btn btn-modal btn-modal-yes" type="button">Yes</button>
+        <button id="modal-no" class="btn btn-modal btn-modal-primary" type="button">No, go back</button>
+        <button id="modal-yes" class="btn btn-modal btn-modal-secondary" type="button">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Info modal (single OK button) -->
+  <div id="info-overlay" class="modal-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="info-title">
+      <h2 id="info-title" class="modal-title"></h2>
+      <p id="info-message" class="modal-message"></p>
+      <div class="modal-buttons modal-buttons-center">
+        <button id="info-ok" class="btn btn-modal btn-modal-primary" type="button">OK</button>
       </div>
     </div>
   </div>
@@ -142,8 +167,8 @@
       <input id="pin-input" class="pin-input" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="Admin PIN" />
       <p id="pin-error" class="pin-error" hidden>Incorrect PIN. Try again.</p>
       <div class="modal-buttons">
-        <button id="pin-cancel" class="btn btn-modal btn-modal-no" type="button">Cancel</button>
-        <button id="pin-submit" class="btn btn-modal btn-modal-yes" type="button">Enter</button>
+        <button id="pin-cancel" class="btn btn-modal btn-modal-primary" type="button">Cancel</button>
+        <button id="pin-submit" class="btn btn-modal btn-modal-secondary" type="button">Enter</button>
       </div>
     </div>
   </div>

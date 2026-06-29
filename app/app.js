@@ -8,16 +8,45 @@
 
   const ACTION_API = 'http://127.0.0.1:8766';
   const MEDIA_API = 'http://127.0.0.1:8765';
-  const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'];
-  const VIDEO_EXTS = ['.mp4', '.webm', '.ogg', '.mov', '.avi', '.mkv'];
+  const WEATHER_CACHE_KEY = 'brian-dashboard-weather';
+  const ICON_BASE = 'assets/icons/';
+  const GENERIC_ICON = ICON_BASE + 'generic.svg';
+
+  const WMO_MAP = {
+    0:  { label: 'Sunny', icon: 'sunny' },
+    1:  { label: 'Mainly clear', icon: 'mainly-clear' },
+    2:  { label: 'Mainly clear', icon: 'mainly-clear' },
+    3:  { label: 'Cloudy', icon: 'cloudy' },
+    45: { label: 'Foggy', icon: 'foggy' },
+    48: { label: 'Foggy', icon: 'foggy' },
+    51: { label: 'Drizzle', icon: 'drizzle' },
+    53: { label: 'Drizzle', icon: 'drizzle' },
+    55: { label: 'Drizzle', icon: 'drizzle' },
+    61: { label: 'Rain', icon: 'rain' },
+    63: { label: 'Rain', icon: 'rain' },
+    65: { label: 'Heavy rain', icon: 'heavy-rain' },
+    66: { label: 'Rain', icon: 'rain' },
+    67: { label: 'Rain', icon: 'rain' },
+    71: { label: 'Snow', icon: 'snow' },
+    73: { label: 'Snow', icon: 'snow' },
+    75: { label: 'Snow', icon: 'snow' },
+    77: { label: 'Snow', icon: 'snow' },
+    80: { label: 'Rain', icon: 'rain' },
+    81: { label: 'Rain', icon: 'rain' },
+    82: { label: 'Heavy rain', icon: 'heavy-rain' },
+    85: { label: 'Snow', icon: 'snow' },
+    86: { label: 'Snow', icon: 'snow' },
+    95: { label: 'Storm', icon: 'storm' },
+    96: { label: 'Storm', icon: 'storm' },
+    99: { label: 'Storm', icon: 'storm' }
+  };
 
   let config = null;
   let adminMode = false;
-  let watchdogStopped = false;
   let currentGallery = null;
   let modalResolve = null;
+  let weatherTimer = null;
 
-  // DOM refs
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => document.querySelectorAll(sel);
 
@@ -33,7 +62,7 @@
 
     applyConfig();
     startClock();
-    loadWeather();
+    initWeather();
     bindEvents();
     checkAdminShortcut();
   }
@@ -45,11 +74,9 @@
       $('#help-message').textContent = config.help.message || '';
       $('#help-name').textContent = config.help.name || 'Mike';
       $('#help-phone-link').textContent = config.help.phone || '';
-      $('#help-phone-link').href = 'tel:' + (config.help.phone || '').replace(/\s/g, '');
       $('#help-detail-message').textContent = config.help.message || '';
       $('#help-detail-name').textContent = config.help.name || 'Mike';
       $('#help-detail-phone').textContent = config.help.phone || '';
-      $('#help-detail-phone').href = 'tel:' + (config.help.phone || '').replace(/\s/g, '');
     }
 
     renderSections();
@@ -77,33 +104,105 @@
     $('#current-time').textContent = h + ':' + m;
   }
 
-  // --- Weather ---
-  async function loadWeather() {
-    const el = $('#weather-text');
+  // --- Weather (Open-Meteo) ---
+  function initWeather() {
+    const cached = loadWeatherCache();
+    if (cached) displayWeather(cached);
+    fetchWeather();
+    const mins = (config.weather && config.weather.refreshMinutes) || 30;
+    if (weatherTimer) clearInterval(weatherTimer);
+    weatherTimer = setInterval(fetchWeather, mins * 60 * 1000);
+  }
+
+  function loadWeatherCache() {
+    try {
+      const raw = localStorage.getItem(WEATHER_CACHE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveWeatherCache(data) {
+    try {
+      localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(data));
+    } catch { /* ignore */ }
+  }
+
+  function wmoToCondition(code) {
+    return WMO_MAP[code] || { label: 'Cloudy', icon: 'cloudy' };
+  }
+
+  function displayWeather(data) {
+    const loc = $('#weather-location');
+    const temp = $('#weather-temp');
+    const cond = $('#weather-condition');
+    const hilo = $('#weather-hilo');
+    const icon = $('#weather-icon');
+
+    if (data.error) {
+      if (!loadWeatherCache()) {
+        cond.textContent = data.error;
+        temp.textContent = '';
+        hilo.textContent = '';
+      }
+      return;
+    }
+
+    loc.textContent = data.locationName || '';
+    temp.textContent = data.temp != null ? Math.round(data.temp) + '°C' : '—';
+    cond.textContent = data.label || '';
+    hilo.textContent = data.hi != null && data.lo != null
+      ? 'High ' + Math.round(data.hi) + '° · Low ' + Math.round(data.lo) + '°'
+      : '';
+    icon.src = ICON_BASE + 'weather/' + (data.icon || 'cloudy') + '.svg';
+    icon.alt = data.label || 'Weather';
+  }
+
+  async function fetchWeather() {
     const w = config.weather;
 
     if (!w || !w.enabled) {
-      el.textContent = 'Weather unavailable';
+      displayWeather({ error: 'Weather unavailable' });
       return;
     }
 
-    if (!w.location) {
-      el.textContent = 'Weather unavailable — set location in apps.json';
+    if (w.latitude == null || w.longitude == null || w.latitude === '' || w.longitude === '') {
+      displayWeather({ error: 'Set weather location in apps.json' });
       return;
     }
 
-    // API key comes from local server env, not exposed in config
+    const url =
+      'https://api.open-meteo.com/v1/forecast?' +
+      'latitude=' + encodeURIComponent(w.latitude) +
+      '&longitude=' + encodeURIComponent(w.longitude) +
+      '&current=temperature_2m,weather_code' +
+      '&daily=temperature_2m_max,temperature_2m_min' +
+      '&timezone=auto&forecast_days=1';
+
     try {
-      const resp = await fetch(ACTION_API + '/weather', { signal: AbortSignal.timeout(5000) });
-      if (!resp.ok) throw new Error('Weather API unavailable');
-      const data = await resp.json();
-      if (data.error) {
-        el.textContent = 'Weather unavailable';
-        return;
-      }
-      el.textContent = data.description + (data.temp != null ? ', ' + Math.round(data.temp) + '°C' : '');
+      const resp = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      if (!resp.ok) throw new Error('fetch failed');
+      const json = await resp.json();
+      const code = json.current.weather_code;
+      const mapped = wmoToCondition(code);
+      const result = {
+        locationName: w.locationName || '',
+        temp: json.current.temperature_2m,
+        label: mapped.label,
+        icon: mapped.icon,
+        hi: json.daily.temperature_2m_max[0],
+        lo: json.daily.temperature_2m_min[0]
+      };
+      saveWeatherCache(result);
+      displayWeather(result);
     } catch {
-      el.textContent = 'Weather unavailable';
+      const cached = loadWeatherCache();
+      if (cached) {
+        displayWeather(cached);
+      } else {
+        displayWeather({ error: 'Weather unavailable' });
+      }
     }
   }
 
@@ -114,7 +213,7 @@
 
     (config.sections || []).forEach(function (section) {
       const sec = document.createElement('section');
-      sec.className = 'section';
+      sec.className = 'section' + (section.id === 'main' ? ' section-main' : '');
       sec.id = 'section-' + section.id;
 
       const title = document.createElement('h2');
@@ -152,24 +251,24 @@
     btn.dataset.id = item.id;
     btn.dataset.type = item.type;
 
-    if (!item.url && item.type === 'url') {
-      btn.classList.add('dash-btn-placeholder');
-      btn.title = item.placeholderNote || 'URL not configured — edit apps.json';
+    const unconfigured = item.type === 'url' && !item.url;
+    if (unconfigured) {
+      btn.classList.add('dash-btn-unconfigured');
+      btn.title = item.placeholderNote || 'Not set up yet — edit apps.json';
     }
 
-    const iconPath = item.icon ? '../assets/icons/' + item.icon : null;
-    if (iconPath) {
-      const img = document.createElement('img');
-      img.className = 'dash-btn-icon';
-      img.src = iconPath;
-      img.alt = '';
-      img.onerror = function () {
-        img.replaceWith(createIconFallback(item.label));
-      };
-      btn.appendChild(img);
-    } else {
-      btn.appendChild(createIconFallback(item.label));
-    }
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'dash-btn-icon-wrap';
+
+    const img = document.createElement('img');
+    img.className = 'dash-btn-icon';
+    img.src = item.icon ? ICON_BASE + item.icon : GENERIC_ICON;
+    img.alt = '';
+    img.onerror = function () {
+      img.src = GENERIC_ICON;
+    };
+    iconWrap.appendChild(img);
+    btn.appendChild(iconWrap);
 
     const label = document.createElement('span');
     label.className = 'dash-btn-label';
@@ -177,32 +276,28 @@
     btn.appendChild(label);
 
     btn.addEventListener('click', function () {
-      handleItemClick(item);
+      flashButton(btn);
+      handleItemClick(item, btn);
     });
 
     return btn;
   }
 
-  function createIconFallback(label) {
-    const div = document.createElement('div');
-    div.className = 'dash-btn-icon-fallback';
-    div.textContent = (label || '?').charAt(0).toUpperCase();
-    div.setAttribute('aria-hidden', 'true');
-    return div;
+  function flashButton(btn) {
+    btn.classList.add('dash-btn--pressed');
+    setTimeout(function () {
+      btn.classList.remove('dash-btn--pressed');
+    }, 200);
   }
 
   // --- Item actions ---
   async function handleItemClick(item) {
     switch (item.type) {
       case 'url':
-        if (!item.url) {
-          await showConfirm({
+        if (!item.url || !item.url.trim()) {
+          await showInfo({
             title: 'Not set up yet',
-            message: item.placeholderNote || 'This link has not been configured yet. Ask Mike to set it up.',
-            yesLabel: 'OK',
-            noLabel: 'Close',
-            defaultNo: true,
-            hideYes: false
+            message: 'This button has not been set up yet.'
           });
           return;
         }
@@ -215,7 +310,7 @@
           });
           if (!ok) return;
         }
-        openUrl(item.url);
+        openUrl(item.url.trim());
         break;
 
       case 'gallery':
@@ -249,13 +344,7 @@
   }
 
   function openUrl(url) {
-    fetch(ACTION_API + '/action', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'open-url', params: { url: url } })
-    }).catch(function () {
-      window.open(url, '_blank', 'noopener');
-    });
+    window.location.href = url;
   }
 
   // --- Gallery ---
@@ -280,15 +369,14 @@
       const data = await resp.json();
 
       if (!data.items || data.items.length === 0) {
-        $('#gallery-status').textContent = 'No ' + (isVideo ? 'videos' : 'photos') + ' found in ' + folder + '.';
+        $('#gallery-status').textContent = 'No ' + (isVideo ? 'videos' : 'photos') + ' found yet.';
         return;
       }
 
       $('#gallery-status').hidden = true;
       renderGalleryItems(data.items, isVideo);
     } catch {
-      $('#gallery-status').textContent =
-        'Could not load gallery. Opening folder instead…';
+      $('#gallery-status').textContent = 'Could not load gallery. Opening folder instead…';
       setTimeout(function () {
         apiAction('open-folder', { path: folder });
         showView('view-home');
@@ -308,12 +396,12 @@
       if (entry.type === 'folder') {
         const folderIcon = document.createElement('div');
         folderIcon.className = 'gallery-folder';
-        folderIcon.textContent = '📁';
+        folderIcon.innerHTML = '<img src="' + ICON_BASE + 'photos.svg" alt="" width="48" height="48" />';
         cell.appendChild(folderIcon);
       } else if (isVideo) {
         const thumb = document.createElement('div');
         thumb.className = 'gallery-folder';
-        thumb.textContent = '▶';
+        thumb.innerHTML = '<img src="' + ICON_BASE + 'videos.svg" alt="" width="48" height="48" />';
         cell.appendChild(thumb);
       } else {
         const img = document.createElement('img');
@@ -330,10 +418,7 @@
       cell.appendChild(lbl);
 
       cell.addEventListener('click', function () {
-        if (entry.type === 'folder') {
-          // For v1, folders are flat-listed; future: navigate into subfolder
-          return;
-        }
+        if (entry.type === 'folder') return;
         if (isVideo) {
           showFullscreenVideo(MEDIA_API + '/file?path=' + encodeURIComponent(entry.path));
         } else {
@@ -389,7 +474,7 @@
     }
   }
 
-  // --- Modal ---
+  // --- Modals ---
   function showConfirm(opts) {
     return new Promise(function (resolve) {
       modalResolve = resolve;
@@ -413,6 +498,20 @@
 
       overlay.hidden = false;
       noBtn.focus();
+    });
+  }
+
+  function showInfo(opts) {
+    return new Promise(function (resolve) {
+      $('#info-title').textContent = opts.title || '';
+      $('#info-message').textContent = opts.message || '';
+      $('#info-overlay').hidden = false;
+      $('#info-ok').focus();
+
+      $('#info-ok').onclick = function () {
+        $('#info-overlay').hidden = true;
+        resolve(true);
+      };
     });
   }
 
@@ -474,7 +573,6 @@
       const data = await resp.json();
       return data.ok === true;
     } catch {
-      // Offline fallback — default PIN 1234 (insecure, documented)
       return pin === '1234';
     }
   }
@@ -554,7 +652,6 @@
           systemAction: true
         });
         if (stopOk) {
-          watchdogStopped = true;
           notifyWatchdog('stop');
           status.textContent = 'Watchdog stopped.';
         }
@@ -577,6 +674,15 @@
 
   function notifyWatchdog(signal) {
     apiAction('watchdog-signal', { signal: signal });
+  }
+
+  async function showRemoteSupportModal() {
+    const phone = (config.help && config.help.phone) || '07836 737007';
+    const name = (config.help && config.help.name) || 'Mike';
+    await showInfo({
+      title: 'Remote Support',
+      message: 'Please phone ' + name + ' on ' + phone + ' and leave the computer turned on.'
+    });
   }
 
   // --- Events ---
@@ -605,9 +711,7 @@
       showView('view-home');
     });
 
-    $('#btn-remote-support').addEventListener('click', function () {
-      showView('view-help');
-    });
+    $('#btn-remote-support').addEventListener('click', showRemoteSupportModal);
 
     $$('[data-admin]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -615,7 +719,6 @@
       });
     });
 
-    // Prevent accidental F11 / common exit shortcuts for Brian (admin can still use cog)
     document.addEventListener('keydown', function (e) {
       if (adminMode) return;
       if (e.key === 'F11' || (e.altKey && e.key === 'F4')) {
@@ -624,7 +727,6 @@
     });
   }
 
-  // --- Start ---
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {

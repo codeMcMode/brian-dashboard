@@ -14,7 +14,8 @@ A simple, elderly-friendly full-screen dashboard for Linux Mint XFCE. Turns an o
 ## Features
 
 - **Config-driven** — all buttons, URLs, and sections in `app/apps.json`
-- **Kiosk mode** — Chrome launches full-screen on login
+- **Kiosk mode** — Chrome launches full-screen at `http://127.0.0.1:8888/`
+- **Website buttons** — open in the same Chrome window (kiosk-safe)
 - **Watchdog** — relaunches dashboard if closed
 - **Auto-update** — pulls from GitHub on boot (safe rollback on failure)
 - **Photo & video gallery** — local media via lightweight Python server
@@ -30,10 +31,10 @@ brian-dashboard/
 │   ├── index.html      # Dashboard page
 │   ├── styles.css      # Elderly-friendly styling
 │   ├── app.js          # Dashboard logic
-│   └── apps.json       # Button config (edit this!)
-├── assets/
-│   ├── icons/          # SVG button icons
-│   └── images/         # Optional custom images
+│   ├── apps.json       # Button config (edit this!)
+│   └── assets/
+│       └── icons/      # Button & weather icons (offline)
+├── assets/             # Legacy path (use app/assets/icons instead)
 ├── scripts/
 │   ├── install.sh           # First-time setup
 │   ├── launch-dashboard.sh  # Start kiosk + servers
@@ -132,32 +133,38 @@ Leave `url` as `""` for placeholders — the dashboard shows a friendly "not set
 
 ### Weather
 
-Set in `apps.json`:
+Uses [Open-Meteo](https://open-meteo.com/) — no API key required. Set latitude and longitude in `apps.json`:
 
 ```json
 "weather": {
   "enabled": true,
-  "location": "Manchester,GB",
-  "provider": "openweathermap",
-  "apiKeyEnv": "BRIAN_DASHBOARD_WEATHER_API_KEY"
+  "provider": "open-meteo",
+  "locationName": "Braintree",
+  "latitude": 51.8787,
+  "longitude": 0.5529,
+  "units": "metric",
+  "refreshMinutes": 30
 }
 ```
 
-Set the API key as an environment variable (not in the repo):
+Find coordinates at [latlong.net](https://www.latlong.net/) or similar. The widget caches the last successful result in the browser so Brian still sees recent weather if the internet drops briefly.
 
-```bash
-# Add to ~/.profile or a systemd user env file
-export BRIAN_DASHBOARD_WEATHER_API_KEY="your-openweathermap-key"
-```
-
-Get a free key at [openweathermap.org](https://openweathermap.org/api). If no key is set, the dashboard shows "Weather unavailable" — it never breaks the page.
+If latitude/longitude are not set, the dashboard shows *"Set weather location in apps.json"* — it never breaks the page.
 
 ## Adding icons
 
-1. Add an SVG file to `assets/icons/` (64×64 recommended)
+Icons live in `app/assets/icons/` and are bundled offline (no external loading at runtime).
+
+1. Add an SVG file to `app/assets/icons/`
 2. Reference it in apps.json: `"icon": "my-icon.svg"`
 
-Simple flat SVGs work best. If an icon fails to load, the button shows a letter fallback.
+Brand icons can be refreshed from [Simple Icons](https://simpleicons.org/) with:
+
+```bash
+bash scripts/fetch-icons.sh
+```
+
+If an icon fails to load, a clean generic fallback icon is shown.
 
 ## Updating from GitHub
 

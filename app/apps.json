@@ -6,10 +6,12 @@
   },
   "weather": {
     "enabled": true,
-    "location": "",
-    "provider": "openweathermap",
-    "apiKeyEnv": "BRIAN_DASHBOARD_WEATHER_API_KEY",
-    "units": "metric"
+    "provider": "open-meteo",
+    "locationName": "Braintree",
+    "latitude": 51.8787,
+    "longitude": 0.5529,
+    "units": "metric",
+    "refreshMinutes": 30
   },
   "help": {
     "name": "Mike",
@@ -87,14 +89,14 @@
           "label": "BBC iPlayer",
           "type": "url",
           "url": "https://www.bbc.co.uk/iplayer",
-          "icon": "bbc.svg"
+          "icon": "bbc-iplayer.svg"
         },
         {
           "id": "itvx",
           "label": "ITVX",
           "type": "url",
           "url": "https://www.itv.com/watch",
-          "icon": "itv.svg"
+          "icon": "itvx.svg"
         },
         {
           "id": "channel4",
@@ -153,7 +155,7 @@
           "label": "News",
           "type": "url",
           "url": "https://www.bbc.co.uk/news",
-          "icon": "news.svg"
+          "icon": "bbc-news.svg"
         },
         {
           "id": "travel",
