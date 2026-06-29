@@ -1,0 +1,195 @@
+{
+  "title": "Welcome back Brian",
+  "admin": {
+    "pinEnv": "BRIAN_DASHBOARD_ADMIN_PIN",
+    "defaultPinNote": "Change via ~/.config/brian-dashboard/admin.pin or BRIAN_DASHBOARD_ADMIN_PIN env var. Default 1234 is NOT secure."
+  },
+  "weather": {
+    "enabled": true,
+    "location": "",
+    "provider": "openweathermap",
+    "apiKeyEnv": "BRIAN_DASHBOARD_WEATHER_API_KEY",
+    "units": "metric"
+  },
+  "help": {
+    "name": "Mike",
+    "phone": "07836 737007",
+    "message": "If you are stuck, phone Mike and leave the computer turned on.",
+    "remoteSupport": {
+      "primary": "Chrome Remote Desktop",
+      "fallback": "RustDesk"
+    }
+  },
+  "media": {
+    "picturesPath": "~/Pictures",
+    "videosPath": "~/Videos",
+    "mediaServerUrl": "http://127.0.0.1:8765"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "title": "Main",
+      "items": [
+        {
+          "id": "email",
+          "label": "Email",
+          "type": "url",
+          "url": "https://signin1.bt.com/login/emailloginform",
+          "icon": "email.svg",
+          "description": "BT webmail — edit URL in apps.json if Brian uses a different provider"
+        },
+        {
+          "id": "internet",
+          "label": "Internet",
+          "type": "url",
+          "url": "https://www.google.co.uk",
+          "icon": "internet.svg"
+        },
+        {
+          "id": "photos",
+          "label": "Photos",
+          "type": "gallery",
+          "folder": "~/Pictures",
+          "icon": "photos.svg",
+          "fallbackType": "local-folder"
+        },
+        {
+          "id": "videos",
+          "label": "Videos",
+          "type": "gallery",
+          "folder": "~/Videos",
+          "icon": "videos.svg",
+          "mediaType": "video",
+          "fallbackType": "local-folder"
+        }
+      ]
+    },
+    {
+      "id": "entertainment",
+      "title": "Entertainment Centre",
+      "items": [
+        {
+          "id": "netflix",
+          "label": "Netflix",
+          "type": "url",
+          "url": "https://www.netflix.com/gb/login",
+          "icon": "netflix.svg"
+        },
+        {
+          "id": "youtube",
+          "label": "YouTube",
+          "type": "url",
+          "url": "https://www.youtube.com",
+          "icon": "youtube.svg"
+        },
+        {
+          "id": "bbc-iplayer",
+          "label": "BBC iPlayer",
+          "type": "url",
+          "url": "https://www.bbc.co.uk/iplayer",
+          "icon": "bbc.svg"
+        },
+        {
+          "id": "itvx",
+          "label": "ITVX",
+          "type": "url",
+          "url": "https://www.itv.com/watch",
+          "icon": "itv.svg"
+        },
+        {
+          "id": "channel4",
+          "label": "Channel 4",
+          "type": "url",
+          "url": "https://www.channel4.com/",
+          "icon": "channel4.svg"
+        },
+        {
+          "id": "my5",
+          "label": "My5",
+          "type": "url",
+          "url": "https://www.channel5.com/",
+          "icon": "my5.svg"
+        }
+      ]
+    },
+    {
+      "id": "everyday",
+      "title": "Useful Websites",
+      "items": [
+        {
+          "id": "bank",
+          "label": "Bank",
+          "type": "url",
+          "url": "",
+          "icon": "bank.svg",
+          "confirmMessage": "You are opening your bank website. Never share passwords or codes over the phone. Scammers may call pretending to be your bank.",
+          "placeholderNote": "Set your bank's official login URL in apps.json"
+        },
+        {
+          "id": "gp",
+          "label": "GP Surgery",
+          "type": "url",
+          "url": "",
+          "icon": "gp.svg",
+          "placeholderNote": "Set your GP surgery website URL in apps.json"
+        },
+        {
+          "id": "facebook",
+          "label": "Facebook",
+          "type": "url",
+          "url": "https://www.facebook.com",
+          "icon": "facebook.svg"
+        },
+        {
+          "id": "supermarket",
+          "label": "Supermarket",
+          "type": "url",
+          "url": "",
+          "icon": "supermarket.svg",
+          "placeholderNote": "Set your preferred supermarket URL in apps.json"
+        },
+        {
+          "id": "news",
+          "label": "News",
+          "type": "url",
+          "url": "https://www.bbc.co.uk/news",
+          "icon": "news.svg"
+        },
+        {
+          "id": "travel",
+          "label": "Travel Website",
+          "type": "url",
+          "url": "",
+          "icon": "travel.svg",
+          "placeholderNote": "Set your preferred travel website URL in apps.json"
+        }
+      ]
+    }
+  ],
+  "systemActions": [
+    {
+      "id": "shutdown",
+      "label": "Shut Down",
+      "type": "system-action",
+      "action": "shutdown",
+      "icon": "shutdown.svg",
+      "confirmMessage": "Are you sure you want to shut down?"
+    },
+    {
+      "id": "restart",
+      "label": "Restart",
+      "type": "system-action",
+      "action": "restart",
+      "icon": "restart.svg",
+      "confirmMessage": "Are you sure you want to restart?"
+    },
+    {
+      "id": "logout",
+      "label": "Log Out",
+      "type": "system-action",
+      "action": "logout",
+      "icon": "logout.svg",
+      "confirmMessage": "Are you sure you want to log out?"
+    }
+  ]
+}

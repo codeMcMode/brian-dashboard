@@ -1,0 +1,22 @@
+# Local config (never commit)
+.config/
+*.pin
+.env
+.env.*
+
+# Chrome profile
+chrome-profile/
+
+# Logs and backups
+*.log
+backups/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
