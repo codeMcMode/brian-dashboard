@@ -39,6 +39,17 @@ else
     echo "All required packages already installed."
 fi
 
+echo ""
+read -rp "Install wmctrl (helps raise website windows above dashboard)? [Y/n] " wmctrl_ans
+wmctrl_ans="${wmctrl_ans:-Y}"
+if [[ "${wmctrl_ans,,}" != "n" ]]; then
+    if ! dpkg -s wmctrl &>/dev/null; then
+        sudo apt-get install -y wmctrl || echo "wmctrl install failed — optional, continuing."
+    else
+        echo "wmctrl already installed."
+    fi
+fi
+
 # --- Check Google Chrome ---
 echo ""
 echo "Step 2: Checking Google Chrome..."
@@ -88,6 +99,11 @@ echo ""
 echo "Step 5: Making scripts executable..."
 chmod +x "${INSTALL_DIR}/scripts/"*.sh 2>/dev/null || true
 chmod +x "${INSTALL_DIR}/scripts/"*.py 2>/dev/null || true
+
+# --- Web Chrome profile (external websites) ---
+echo ""
+echo "Step 5b: Setting up web browser profile..."
+bash "${INSTALL_DIR}/scripts/setup-web-profile.sh" || true
 
 # --- Polkit rule for power actions (optional) ---
 echo ""

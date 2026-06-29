@@ -4,8 +4,10 @@
 .env
 .env.*
 
-# Chrome profile
+# Chrome profiles (local, never commit)
 chrome-profile/
+dashboard-profile/
+web-profile/
 
 # Logs and backups
 *.log

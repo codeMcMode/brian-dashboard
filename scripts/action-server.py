@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-Brian Dashboard — local action API.
-Handles system actions, PIN verification, weather proxy, and admin commands.
+Brian Dashboard — local action API (port 8765).
+Handles open-url, system actions, PIN verification, and admin commands.
 Binds to localhost only. Stdlib only.
 """
 
 import json
 import os
+import re
 import subprocess
 import urllib.parse
-import urllib.request
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
-PORT = 8766
+PORT = 8765
 HOME = Path.home()
 CONFIG_DIR = HOME / ".config" / "brian-dashboard"
 PIN_FILE = CONFIG_DIR / "admin.pin"
@@ -21,11 +21,21 @@ DASHBOARD_DIR = HOME / "brian-dashboard"
 WATCHDOG_SIGNAL = CONFIG_DIR / "watchdog.signal"
 LOG_FILE = CONFIG_DIR / "action-server.log"
 APPS_JSON = DASHBOARD_DIR / "app" / "apps.json"
+OPEN_URL_SCRIPT = DASHBOARD_DIR / "scripts" / "open-url.sh"
 
 DEFAULT_PIN = "1234"  # Insecure default — change immediately
 DASHBOARD_PORT = int(os.environ.get("BRIAN_DASHBOARD_PORT", "8888"))
 HTTP_PID_FILE = CONFIG_DIR / "http-server.pid"
-CHROME_PROFILE = CONFIG_DIR / "chrome-profile"
+DASHBOARD_PROFILE = CONFIG_DIR / "dashboard-profile"
+WEB_PROFILE = CONFIG_DIR / "web-profile"
+
+UNSAFE_URL_CHARS = re.compile(r"[`$;|&\n\r<>]")
+
+
+def log(msg):
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    with open(LOG_FILE, "a") as f:
+        f.write(msg + "\n")
 
 
 def stop_http_server():
@@ -43,18 +53,8 @@ def stop_http_server():
 
 
 def stop_dashboard_chrome():
-    profile = str(CHROME_PROFILE)
+    profile = str(DASHBOARD_PROFILE)
     subprocess.run(["pkill", "-f", f"user-data-dir={profile}"], capture_output=True)
-    subprocess.run(
-        ["pkill", "-f", f"127.0.0.1:{DASHBOARD_PORT}"],
-        capture_output=True,
-    )
-
-
-def log(msg):
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    with open(LOG_FILE, "a") as f:
-        f.write(msg + "\n")
 
 
 def get_pin():
@@ -74,9 +74,48 @@ def load_apps_config():
         return {}
 
 
-def run_cmd(cmd, shell=False):
+def get_allowed_urls():
+    """Collect http(s) URLs from apps.json url-type buttons."""
+    config = load_apps_config()
+    urls = set()
+    for section in config.get("sections", []):
+        for item in section.get("items", []):
+            if item.get("type") == "url":
+                raw = (item.get("url") or "").strip()
+                if raw:
+                    urls.add(raw)
+    return urls
+
+
+def validate_url(url):
+    if not url or not isinstance(url, str):
+        return False, "missing url"
+    url = url.strip()
+    if UNSAFE_URL_CHARS.search(url):
+        return False, "unsafe characters in url"
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        return False, "only http and https allowed"
+    if not parsed.netloc:
+        return False, "invalid url"
+    if parsed.username or parsed.password:
+        return False, "credentials in url not allowed"
+    allowed = get_allowed_urls()
+    if url not in allowed:
+        return False, "url not configured in apps.json"
+    return True, url
+
+
+def find_chrome():
+    for name in ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]:
+        if subprocess.run(["which", name], capture_output=True).returncode == 0:
+            return name
+    return None
+
+
+def run_cmd(cmd):
     try:
-        subprocess.Popen(cmd, shell=shell, start_new_session=True)
+        subprocess.Popen(cmd, start_new_session=True)
         return True
     except OSError as e:
         log(f"Command failed: {cmd} — {e}")
@@ -111,20 +150,18 @@ class ActionHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
-
         if parsed.path == "/health":
             self.send_json({"ok": True})
             return
-
-        if parsed.path == "/weather":
-            self.handle_weather()
-            return
-
         self.send_error(404)
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         body = self.read_body()
+
+        if parsed.path == "/open-url":
+            self.handle_open_url(body)
+            return
 
         if parsed.path == "/verify-pin":
             ok = body.get("pin", "") == get_pin()
@@ -141,40 +178,23 @@ class ActionHandler(BaseHTTPRequestHandler):
 
         self.send_error(404)
 
-    def handle_weather(self):
-        config = load_apps_config()
-        weather = config.get("weather", {})
-
-        if not weather.get("enabled") or not weather.get("location"):
-            self.send_json({"error": "not configured"})
+    def handle_open_url(self, body):
+        url = body.get("url", "")
+        ok, result = validate_url(url)
+        if not ok:
+            log(f"open-url rejected: {result} — {url!r}")
+            self.send_json({"ok": False, "error": result}, 403)
             return
 
-        api_key_env = weather.get("apiKeyEnv", "BRIAN_DASHBOARD_WEATHER_API_KEY")
-        api_key = os.environ.get(api_key_env, "")
-        if not api_key:
-            self.send_json({"error": "no api key"})
+        if not OPEN_URL_SCRIPT.is_file():
+            self.send_json({"ok": False, "error": "open-url.sh not found"}, 500)
             return
 
-        location = weather.get("location", "")
-        provider = weather.get("provider", "openweathermap")
-        units = weather.get("units", "metric")
-
-        try:
-            if provider == "openweathermap":
-                url = (
-                    f"https://api.openweathermap.org/data/2.5/weather?"
-                    f"q={urllib.parse.quote(location)}&units={units}&appid={api_key}"
-                )
-                with urllib.request.urlopen(url, timeout=8) as resp:
-                    data = json.loads(resp.read())
-                desc = data["weather"][0]["description"].capitalize()
-                temp = data["main"]["temp"]
-                self.send_json({"description": desc, "temp": temp})
-            else:
-                self.send_json({"error": "unknown provider"})
-        except Exception as e:
-            log(f"Weather error: {e}")
-            self.send_json({"error": "fetch failed"})
+        log(f"open-url: {result}")
+        if run_cmd(["bash", str(OPEN_URL_SCRIPT), result]):
+            self.send_json({"ok": True})
+        else:
+            self.send_json({"ok": False, "error": "failed to launch browser"}, 500)
 
     def handle_action(self, action, params):
         log(f"Action: {action} params={params}")
@@ -206,16 +226,6 @@ class ActionHandler(BaseHTTPRequestHandler):
         elif action == "open-folder":
             path = os.path.expanduser(params.get("path", "~/"))
             run_cmd(["xdg-open", path])
-            self.send_json({"ok": True})
-
-        elif action == "open-url":
-            url = params.get("url", "")
-            if url:
-                chrome_profile = str(HOME / ".config" / "brian-dashboard" / "chrome-profile")
-                for chrome_bin in ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]:
-                    if subprocess.run(["which", chrome_bin], capture_output=True).returncode == 0:
-                        run_cmd([chrome_bin, f"--user-data-dir={chrome_profile}", "--new-window", url])
-                        break
             self.send_json({"ok": True})
 
         elif action == "exit-dashboard":
@@ -261,6 +271,8 @@ class ActionHandler(BaseHTTPRequestHandler):
 
 def main():
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    DASHBOARD_PROFILE.mkdir(parents=True, exist_ok=True)
+    WEB_PROFILE.mkdir(parents=True, exist_ok=True)
     server = HTTPServer(("127.0.0.1", PORT), ActionHandler)
     print(f"Brian Dashboard action server on http://127.0.0.1:{PORT}")
     server.serve_forever()

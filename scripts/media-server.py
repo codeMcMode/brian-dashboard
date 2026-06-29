@@ -12,7 +12,7 @@ import urllib.parse
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
-PORT = 8765
+PORT = 8767
 HOME = Path.home()
 PICTURES = HOME / "Pictures"
 VIDEOS = HOME / "Videos"

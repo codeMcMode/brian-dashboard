@@ -31,8 +31,10 @@ sudo adduser brian
 The dashboard launches via `launch-dashboard.sh` which:
 
 - Serves `~/brian-dashboard/app` with `python3 -m http.server` (port **8888** by default)
-- Opens Chrome at `http://127.0.0.1:8888/` in kiosk mode
-- Uses a dedicated Chrome profile at `~/.config/brian-dashboard/chrome-profile`
+- Starts the action server on port **8765** (opens external websites)
+- Opens Chrome kiosk at `http://127.0.0.1:8888/` using profile `~/.config/brian-dashboard/dashboard-profile`
+
+External websites (Email, Netflix, etc.) open in a **separate normal Chrome window** using `~/.config/brian-dashboard/web-profile`. Brian closes that window with X to reveal the dashboard still running underneath.
 
 Override the port with `export BRIAN_DASHBOARD_PORT=8888` in `~/.profile` if needed.
 

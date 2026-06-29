@@ -6,8 +6,8 @@
 (function () {
   'use strict';
 
-  const ACTION_API = 'http://127.0.0.1:8766';
-  const MEDIA_API = 'http://127.0.0.1:8765';
+  const ACTION_API = 'http://127.0.0.1:8765';
+  const MEDIA_API = 'http://127.0.0.1:8767';
   const WEATHER_CACHE_KEY = 'brian-dashboard-weather';
   const ICON_BASE = 'assets/icons/';
   const GENERIC_ICON = ICON_BASE + 'generic.svg';
@@ -310,7 +310,7 @@
           });
           if (!ok) return;
         }
-        openUrl(item.url.trim());
+        await openUrl(item.url.trim());
         break;
 
       case 'gallery':
@@ -343,8 +343,26 @@
     }
   }
 
-  function openUrl(url) {
-    window.location.href = url;
+  async function openUrl(url) {
+    try {
+      const resp = await fetch(ACTION_API + '/open-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: url })
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        await showInfo({
+          title: 'Could not open website',
+          message: 'The website could not be opened. Please try again or phone Mike for help.'
+        });
+      }
+    } catch {
+      await showInfo({
+        title: 'Could not open website',
+        message: 'The computer could not start the web browser. Please phone Mike for help.'
+      });
+    }
   }
 
   // --- Gallery ---

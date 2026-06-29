@@ -15,7 +15,7 @@ A simple, elderly-friendly full-screen dashboard for Linux Mint XFCE. Turns an o
 
 - **Config-driven** — all buttons, URLs, and sections in `app/apps.json`
 - **Kiosk mode** — Chrome launches full-screen at `http://127.0.0.1:8888/`
-- **Website buttons** — open in the same Chrome window (kiosk-safe)
+- **Website buttons** — open in a separate normal Chrome window above the dashboard (`web-profile`)
 - **Watchdog** — relaunches dashboard if closed
 - **Auto-update** — pulls from GitHub on boot (safe rollback on failure)
 - **Photo & video gallery** — local media via lightweight Python server
@@ -151,6 +151,19 @@ Find coordinates at [latlong.net](https://www.latlong.net/) or similar. The widg
 
 If latitude/longitude are not set, the dashboard shows *"Set weather location in apps.json"* — it never breaks the page.
 
+### How website buttons work
+
+Brian's dashboard stays full-screen in a **kiosk Chrome window** (`dashboard-profile`). When he clicks Email, Netflix, etc.:
+
+1. The dashboard calls `POST http://127.0.0.1:8765/open-url` with the URL from `apps.json`
+2. The action server validates the URL (http/https only, must be listed in `apps.json`)
+3. `scripts/open-url.sh` launches a **normal maximized Chrome window** (`web-profile`) on top
+4. Brian closes that window with **X** — the dashboard is still underneath
+
+The web profile has homepage and bookmark **🏠 Brian Home** → `http://127.0.0.1:8888/` (set up by `scripts/setup-web-profile.sh`).
+
+Install `wmctrl` so new website windows are raised above the dashboard (offered during `install.sh`).
+
 ## Adding icons
 
 Icons live in `app/assets/icons/` and are bundled offline (no external loading at runtime).
@@ -205,7 +218,7 @@ Shut Down, Restart, and Log Out buttons show a confirmation popup with large **N
 
 ## Photo & video gallery
 
-The dashboard runs a tiny local media server (`media-server.py` on port 8765) that serves files from:
+The dashboard runs a tiny local media server (`media-server.py` on port 8767) that serves files from:
 
 - `~/Pictures` — photos
 - `~/Videos` — videos

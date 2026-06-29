@@ -25,7 +25,7 @@
   "media": {
     "picturesPath": "~/Pictures",
     "videosPath": "~/Videos",
-    "mediaServerUrl": "http://127.0.0.1:8765"
+    "mediaServerUrl": "http://127.0.0.1:8767"
   },
   "sections": [
     {

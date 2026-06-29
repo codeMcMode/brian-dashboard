@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brian Dashboard — serve app over HTTP and launch Chrome in kiosk mode
+# Brian Dashboard — serve app over HTTP, start action server, launch kiosk Chrome
 set -euo pipefail
 
 INSTALL_DIR="${HOME}/brian-dashboard"
@@ -11,11 +11,11 @@ fi
 APP_DIR="${INSTALL_DIR}/app"
 PORT="${BRIAN_DASHBOARD_PORT:-8888}"
 DASHBOARD_URL="http://127.0.0.1:${PORT}/"
-CHROME_PROFILE="${HOME}/.config/brian-dashboard/chrome-profile"
+DASHBOARD_PROFILE="${HOME}/.config/brian-dashboard/dashboard-profile"
 HTTP_PID_FILE="${HOME}/.config/brian-dashboard/http-server.pid"
-HTTP_LOG="/tmp/brian-dashboard-server.log"
 MEDIA_PID_FILE="${HOME}/.config/brian-dashboard/media-server.pid"
 ACTION_PID_FILE="${HOME}/.config/brian-dashboard/action-server.pid"
+HTTP_LOG="/tmp/brian-dashboard-server.log"
 LOG_DIR="${HOME}/.local/share/brian-dashboard/logs"
 
 CHROME_BIN=""
@@ -36,11 +36,16 @@ if [[ ! -f "${APP_DIR}/index.html" ]]; then
     exit 1
 fi
 
-mkdir -p "${CHROME_PROFILE}" "${LOG_DIR}" "${HOME}/.config/brian-dashboard"
+mkdir -p "${DASHBOARD_PROFILE}" "${LOG_DIR}" "${HOME}/.config/brian-dashboard"
 
-stop_old_chrome() {
-    pkill -f "user-data-dir=${CHROME_PROFILE}" 2>/dev/null || true
-    pkill -f "127.0.0.1:${PORT}" 2>/dev/null || true
+# Ensure web profile has homepage/bookmark (idempotent)
+if [[ -f "${INSTALL_DIR}/scripts/setup-web-profile.sh" ]]; then
+    bash "${INSTALL_DIR}/scripts/setup-web-profile.sh" >> "${LOG_DIR}/web-profile-setup.log" 2>&1 || true
+fi
+
+stop_old_dashboard_chrome() {
+    # Only stop the kiosk dashboard — never kill web-profile windows
+    pkill -f "user-data-dir=${DASHBOARD_PROFILE}" 2>/dev/null || true
     sleep 1
 }
 
@@ -102,12 +107,9 @@ start_http_server() {
                 echo "HTTP server ready at ${DASHBOARD_URL} (PID ${pid})"
                 return 0
             fi
-        else
-            # No curl — wait briefly and assume success if process still alive
-            if [[ "${attempt}" -ge 3 ]]; then
-                echo "HTTP server started at ${DASHBOARD_URL} (PID ${pid}, curl not available to verify)"
-                return 0
-            fi
+        elif [[ "${attempt}" -ge 3 ]]; then
+            echo "HTTP server started at ${DASHBOARD_URL} (PID ${pid})"
+            return 0
         fi
 
         sleep 0.5
@@ -115,27 +117,38 @@ start_http_server() {
     done
 
     echo "ERROR: HTTP server not responding on port ${PORT}. Check ${HTTP_LOG}" >&2
-    tail -n 20 "${HTTP_LOG}" >&2 2>/dev/null || true
     kill "${pid}" 2>/dev/null || true
     rm -f "${HTTP_PID_FILE}"
     exit 1
 }
 
+verify_action_server() {
+    if command -v curl &>/dev/null; then
+        curl -sf --max-time 2 "http://127.0.0.1:8765/health" >/dev/null 2>&1
+    else
+        [[ -f "${ACTION_PID_FILE}" ]] && kill -0 "$(cat "${ACTION_PID_FILE}")" 2>/dev/null
+    fi
+}
+
 echo "Starting Brian Dashboard..."
 
-stop_old_chrome
+stop_old_dashboard_chrome
 start_http_server
 
-# Start local helper servers (gallery, system actions)
-start_helper_server "media-server" "${INSTALL_DIR}/scripts/media-server.py" "${MEDIA_PID_FILE}"
+# Action server (port 8765) — open-url, system actions, admin
 start_helper_server "action-server" "${INSTALL_DIR}/scripts/action-server.py" "${ACTION_PID_FILE}"
+if ! verify_action_server; then
+    echo "WARNING: Action server may not be ready yet (port 8765)" >&2
+fi
 
-# Clear watchdog stop signal on launch
+# Media server (port 8767) — photo/video gallery
+start_helper_server "media-server" "${INSTALL_DIR}/scripts/media-server.py" "${MEDIA_PID_FILE}"
+
 echo "running" > "${HOME}/.config/brian-dashboard/watchdog.signal"
 
-# Launch Chrome in kiosk mode
+# Dashboard Chrome — kiosk, dedicated dashboard profile only
 exec "${CHROME_BIN}" \
-    --user-data-dir="${CHROME_PROFILE}" \
+    --user-data-dir="${DASHBOARD_PROFILE}" \
     --kiosk \
     --app="${DASHBOARD_URL}" \
     --no-first-run \
