@@ -11,8 +11,19 @@ fi
 AUTOSTART_DIR="${HOME}/.config/autostart"
 mkdir -p "${AUTOSTART_DIR}"
 
+echo ""
 echo "Brian Dashboard — Autostart Setup"
 echo "================================="
+echo ""
+echo "NOTE: For Brian's PC, the preferred approach is the custom"
+echo "      'Brian Dashboard' login session (no XFCE desktop flash):"
+echo "      sudo bash ${INSTALL_DIR}/scripts/install-kiosk-session.sh"
+echo ""
+read -rp "Continue with XFCE autostart setup anyway? [y/N] " continue_ans
+if [[ "${continue_ans,,}" != "y" ]]; then
+    echo "Skipped. Run install-kiosk-session.sh instead."
+    exit 0
+fi
 echo ""
 
 # --- Systemd user timer (preferred for hourly updates) ---

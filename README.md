@@ -14,7 +14,7 @@ A simple, elderly-friendly full-screen dashboard for Linux Mint XFCE. Turns an o
 ## Features
 
 - **Config-driven** — buttons and URLs in `~/.config/brian-dashboard/local.json`
-- **Kiosk mode** — Chrome launches full-screen at `http://127.0.0.1:8888/`
+- **Kiosk session** — custom LightDM session with no XFCE desktop flash
 - **Website buttons** — open in a separate normal Chrome window above the dashboard (`web-profile`)
 - **Watchdog** — relaunches dashboard if closed
 - **Auto-update** — pulls from GitHub on boot (safe rollback on failure)
@@ -40,7 +40,10 @@ brian-dashboard/
 │   ├── launch-dashboard.sh  # Start kiosk + servers
 │   ├── update-dashboard.sh  # Safe git pull
 │   ├── watchdog.sh          # Relaunch if closed
-│   ├── setup-autostart.sh   # XFCE autostart entries
+│   ├── setup-autostart.sh   # XFCE autostart (fallback)
+│   ├── install-kiosk-session.sh  # Custom login session (preferred)
+│   ├── brian-dashboard-session.sh
+│   ├── disable-super-key.sh
 │   ├── media-server.py      # Local gallery server
 │   └── action-server.py     # System actions API
 ├── setup-kiosk-notes.md     # Lockdown & remote support guide
@@ -90,15 +93,36 @@ bash ~/brian-dashboard/scripts/launch-dashboard.sh
 
 Press `Ctrl+Alt+M` → enter PIN to access admin mode. Press `Alt+F4` won't work in kiosk — use admin to exit.
 
-### 6. Enable autostart
+### 6. Enable Brian Dashboard session (recommended)
+
+This stops the normal XFCE desktop appearing before the dashboard.
+
+```bash
+cd ~/brian-dashboard
+sudo bash scripts/install-kiosk-session.sh
+```
+
+Then **log out** and at the login screen:
+
+1. Open the **session menu** (icon near the password box)
+2. Select **Brian Dashboard**
+3. Log in as Brian/poppa
+
+The PC goes straight to a plain background and full-screen dashboard — no panel, menu, or desktop icons.
+
+Optional: the installer can configure **LightDM auto-login** into this session.
+
+### 7. XFCE autostart fallback (not recommended)
+
+Only use if you cannot use the custom session:
 
 ```bash
 bash ~/brian-dashboard/scripts/setup-autostart.sh
 ```
 
-Log out and log back in as Brian to verify everything starts automatically.
+This shows the normal XFCE desktop for 10–15 seconds before the dashboard starts.
 
-### 7. Lock down the desktop
+### 8. Lock down the desktop
 
 Follow **[setup-kiosk-notes.md](setup-kiosk-notes.md)** for full lockdown, Chrome Remote Desktop, and RustDesk setup.
 
@@ -215,6 +239,64 @@ Previously, edited script files in the git repo caused `git pull` merge errors. 
 - **Brian's settings** live in `~/.config/brian-dashboard/local.json` (outside git)
 
 Do not edit `~/brian-dashboard/app/apps.json` on Brian's PC for custom URLs — use `local.json` instead.
+
+## Brian Dashboard kiosk session
+
+### What it does
+
+The **Brian Dashboard** custom login session replaces XFCE for Brian's user:
+
+- No XFCE panel, menu, or desktop icons
+- Plain warm background appears immediately
+- Openbox window manager only (minimal)
+- Dashboard servers + kiosk Chrome start automatically
+- Dashboard restarts if Chrome closes
+
+XFCE is **not removed** — admin users can still log into normal **Xfce Session**.
+
+### Enable the session
+
+```bash
+cd ~/brian-dashboard
+git pull
+sudo bash scripts/install-kiosk-session.sh
+```
+
+Log out → session menu → **Brian Dashboard** → log in.
+
+### Switch back to normal XFCE
+
+| Method | Steps |
+|--------|--------|
+| Login screen | Choose **Xfce Session** or **Linux Mint XFCE** instead of Brian Dashboard |
+| Disable autologin | `sudo rm /etc/lightdm/lightdm.conf.d/50-brian-dashboard.conf` |
+| Remove session | `sudo rm /usr/share/xsessions/brian-dashboard.desktop` |
+
+Re-enable XFCE autostart if needed:
+
+```bash
+mv ~/.config/autostart/brian-dashboard.desktop.disabled ~/.config/autostart/brian-dashboard.desktop
+bash ~/brian-dashboard/scripts/setup-autostart.sh
+```
+
+### If the kiosk session breaks
+
+1. **Ctrl+Alt+F1** → log in as admin user (mike) at text console
+2. Or reboot → at login pick **Xfce Session**
+3. Check log: `~/.local/share/brian-dashboard/logs/session.log`
+4. Test manually: `bash ~/brian-dashboard/scripts/brian-dashboard-session.sh`
+
+### Admin maintenance
+
+- Log in as **mike** (or another admin) and select **Xfce Session**
+- Brian's user should use **Brian Dashboard** session only
+- Dashboard admin PIN (`Ctrl+Alt+M`) still works inside the kiosk
+
+### Session log
+
+```
+~/.local/share/brian-dashboard/logs/session.log
+```
 
 ## Adding icons
 

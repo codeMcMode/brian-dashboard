@@ -11,6 +11,20 @@ The goal is an **appliance-like** experience:
 - If he closes Chrome, the watchdog relaunches it
 - Mike (admin) can escape via PIN or a separate admin Linux account
 
+## Custom login session (preferred)
+
+To avoid the normal XFCE desktop flashing for 10–15 seconds before the dashboard:
+
+```bash
+sudo bash ~/brian-dashboard/scripts/install-kiosk-session.sh
+```
+
+Log out → select **Brian Dashboard** at the login screen → log in.
+
+This starts only openbox + dashboard — no XFCE panel, menu, or desktop. See README.md for rollback steps.
+
+XFCE autostart (`setup-autostart.sh`) is a **fallback** only if you cannot use the custom session.
+
 ## User accounts
 
 | Account | Purpose | Sudo? |
