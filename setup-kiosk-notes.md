@@ -28,11 +28,13 @@ sudo adduser brian
 
 ## Chrome kiosk mode
 
-The dashboard launches via `launch-dashboard.sh` which starts Chrome with:
+The dashboard launches via `launch-dashboard.sh` which:
 
-- `--kiosk` — full screen, no browser chrome
-- `--app=file://...` — application mode
-- Dedicated Chrome profile at `~/.config/brian-dashboard/chrome-profile`
+- Serves `~/brian-dashboard/app` with `python3 -m http.server` (port **8888** by default)
+- Opens Chrome at `http://127.0.0.1:8888/` in kiosk mode
+- Uses a dedicated Chrome profile at `~/.config/brian-dashboard/chrome-profile`
+
+Override the port with `export BRIAN_DASHBOARD_PORT=8888` in `~/.profile` if needed.
 
 ### Saving login sessions
 

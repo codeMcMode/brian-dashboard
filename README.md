@@ -246,9 +246,10 @@ bash ~/brian-dashboard/scripts/launch-dashboard.sh
 
 ### Chrome shows blank page
 
-- Verify path: `file:///home/brian/brian-dashboard/app/index.html`
+- Verify the HTTP server is running: `curl http://127.0.0.1:8888/`
+- Check server log: `/tmp/brian-dashboard-server.log`
+- Restart manually: `bash ~/brian-dashboard/scripts/launch-dashboard.sh`
 - Check `apps.json` is valid JSON (use a JSON validator)
-- Open browser console: admin mode → exit → launch Chrome without kiosk
 
 ### Gallery shows "Could not load"
 

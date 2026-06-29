@@ -249,7 +249,13 @@
   }
 
   function openUrl(url) {
-    window.open(url, '_blank', 'noopener');
+    fetch(ACTION_API + '/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'open-url', params: { url: url } })
+    }).catch(function () {
+      window.open(url, '_blank', 'noopener');
+    });
   }
 
   // --- Gallery ---

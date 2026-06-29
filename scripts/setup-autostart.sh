@@ -35,18 +35,20 @@ else
     echo "Auto-update on boot disabled."
 fi
 
-# --- Dashboard launch ---
+# --- Dashboard launch (HTTP server + Chrome kiosk) ---
 cat > "${AUTOSTART_DIR}/brian-dashboard.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Brian Dashboard
-Comment=Launch Brian Dashboard in kiosk mode
+Comment=Serve dashboard on http://127.0.0.1:8888 and launch Chrome kiosk
 Exec=bash ${INSTALL_DIR}/scripts/launch-dashboard.sh
 Terminal=false
 X-GNOME-Autostart-enabled=true
 X-GNOME-Autostart-Delay=10
 EOF
 echo "Created: brian-dashboard.desktop (runs 10s after login)"
+echo "  Serves ~/brian-dashboard/app via python3 -m http.server (port 8888)"
+echo "  Override port: export BRIAN_DASHBOARD_PORT=8888 in ~/.profile"
 
 # --- Watchdog ---
 read -rp "Enable watchdog (relaunch if closed)? [Y/n] " wd_ans
@@ -56,7 +58,7 @@ if [[ "${wd_ans,,}" != "n" ]]; then
 [Desktop Entry]
 Type=Application
 Name=Brian Dashboard Watchdog
-Comment=Relaunch dashboard if Brian closes it
+Comment=Relaunch HTTP server and Chrome if either stops
 Exec=bash ${INSTALL_DIR}/scripts/watchdog.sh
 Terminal=false
 X-GNOME-Autostart-enabled=true

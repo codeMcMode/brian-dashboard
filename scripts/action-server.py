@@ -23,6 +23,32 @@ LOG_FILE = CONFIG_DIR / "action-server.log"
 APPS_JSON = DASHBOARD_DIR / "app" / "apps.json"
 
 DEFAULT_PIN = "1234"  # Insecure default — change immediately
+DASHBOARD_PORT = int(os.environ.get("BRIAN_DASHBOARD_PORT", "8888"))
+HTTP_PID_FILE = CONFIG_DIR / "http-server.pid"
+CHROME_PROFILE = CONFIG_DIR / "chrome-profile"
+
+
+def stop_http_server():
+    if HTTP_PID_FILE.is_file():
+        try:
+            pid = int(HTTP_PID_FILE.read_text().strip())
+            os.kill(pid, 15)
+        except (OSError, ValueError):
+            pass
+        HTTP_PID_FILE.unlink(missing_ok=True)
+    subprocess.run(
+        ["pkill", "-f", f"python3 -m http.server {DASHBOARD_PORT}"],
+        capture_output=True,
+    )
+
+
+def stop_dashboard_chrome():
+    profile = str(CHROME_PROFILE)
+    subprocess.run(["pkill", "-f", f"user-data-dir={profile}"], capture_output=True)
+    subprocess.run(
+        ["pkill", "-f", f"127.0.0.1:{DASHBOARD_PORT}"],
+        capture_output=True,
+    )
 
 
 def log(msg):
@@ -182,14 +208,26 @@ class ActionHandler(BaseHTTPRequestHandler):
             run_cmd(["xdg-open", path])
             self.send_json({"ok": True})
 
+        elif action == "open-url":
+            url = params.get("url", "")
+            if url:
+                chrome_profile = str(HOME / ".config" / "brian-dashboard" / "chrome-profile")
+                for chrome_bin in ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]:
+                    if subprocess.run(["which", chrome_bin], capture_output=True).returncode == 0:
+                        run_cmd([chrome_bin, f"--user-data-dir={chrome_profile}", "--new-window", url])
+                        break
+            self.send_json({"ok": True})
+
         elif action == "exit-dashboard":
             WATCHDOG_SIGNAL.write_text("stop")
-            run_cmd(["pkill", "-f", "google-chrome.*brian-dashboard"])
+            stop_dashboard_chrome()
+            stop_http_server()
             self.send_json({"ok": True})
 
         elif action == "open-desktop":
             WATCHDOG_SIGNAL.write_text("stop")
-            run_cmd(["pkill", "-f", "google-chrome.*brian-dashboard"])
+            stop_dashboard_chrome()
+            stop_http_server()
             run_cmd(["xfce4-terminal"])
             self.send_json({"ok": True})
 
